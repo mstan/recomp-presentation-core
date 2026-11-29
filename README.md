@@ -73,3 +73,22 @@ The image pipeline retains its MIT notice (`LICENSE`). Matthew Stanley's pacing,
 layout, capture and SDL2 backend contributions are also offered under MIT; see
 `LICENSE-SCOPE.md`. The historical Genesis notice remains in `LICENSES/Genesis.txt`
 for provenance. Exact original donor identities are recorded in `PROVENANCE.json`.
+
+## Used by
+
+Public repositories that pin this core as a submodule today:
+
+- [psxrecomp](https://github.com/RetroPortingToolKit/psxrecomp) — Sony PlayStation
+- [gbarecomp](https://github.com/mstan/gbarecomp) — Game Boy Advance
+- [segagenesisrecomp](https://github.com/mstan/segagenesisrecomp) — Sega Genesis / Mega Drive
+- [smsggrecomp](https://github.com/mstan/smsggrecomp) — Sega Master System / Game Gear
+
+---
+
+<p align="center">
+  <sub><b>R.A.I.D. — Retro AI Development</b> · a Discord for AI-assisted retro reverse-engineering, decomp &amp; recomp</sub>
+</p>
+
+<p align="center">
+  <a href="https://discord.gg/Ad9BwSzctP"><img src=".github/raid-discord.png" alt="Join the Retro AI Development (R.A.I.D.) Discord" width="200"></a>
+</p>
