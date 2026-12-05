@@ -1,4 +1,5 @@
-/* Optional dependency-free ARGB8888 -> RGB PNG capture encoder.
+/* SPDX-License-Identifier: MIT
+ * Optional dependency-free ARGB8888 -> RGB or borrowed RGBA8 PNG encoder.
  * Stored deflate, filter 0, one IDAT: deterministic legacy Sega capture bytes.
  * Pixels are borrowed; stride is in pixels. Geometry/crop/timing stay with the
  * caller. A sink returns nonzero only after accepting the entire byte range.
@@ -34,13 +35,15 @@ static int rp_png_chunk(rp_png_sink sink,void *user,const char *type,const uint8
     if(size)crc=rp_png_crc(crc,data,size);rp_png_be32(tail,~crc);
     return sink(user,header,8)&&(!size||sink(user,data,size))&&sink(user,tail,4);
 }
-static int rp_png_write_argb_sink(rp_png_sink sink,void *user,const uint32_t *pixels,
-                                  int width,int height,int stride_pixels) {
-    if(!sink||!pixels||width<=0||height<=0||stride_pixels<width)return -1;
-    size_t w=(size_t)width,h=(size_t)height,stride=(size_t)stride_pixels;
-    if(w>(SIZE_MAX-1)/3 || h>SIZE_MAX/(1+3*w) ||
-       (h-1)>(SIZE_MAX/sizeof(uint32_t)-w)/stride)return -1;
-    size_t row=1+3*w,raw_size=row*h;
+static int rp_png_write_pixels_sink(rp_png_sink sink,void *user,const void *pixels,
+                                    int width,int height,size_t stride,int rgba) {
+    if(!sink||!pixels||width<=0||height<=0)return -1;
+    size_t w=(size_t)width,h=(size_t)height,channels=rgba?4u:3u;
+    if(w>(SIZE_MAX-1)/channels || h>SIZE_MAX/(1+channels*w))return -1;
+    if(rgba){
+        if(w>SIZE_MAX/4u || stride<w*4u || (h-1)>(SIZE_MAX-w*4u)/stride)return -1;
+    }else if(stride<w || (h-1)>(SIZE_MAX/sizeof(uint32_t)-w)/stride)return -1;
+    size_t row=1+channels*w,raw_size=row*h;
     size_t blocks=raw_size/65535u+(raw_size%65535u!=0);
     if(raw_size>UINT32_MAX-6u || blocks>(UINT32_MAX-6u-raw_size)/5u)return -1;
     size_t packed_size=raw_size+blocks*5u+6u;
@@ -48,8 +51,10 @@ static int rp_png_write_argb_sink(rp_png_sink sink,void *user,const uint32_t *pi
     if(!raw)return -1;
     for(size_t y=0;y<h;y++){
         uint8_t *out=raw+y*row;out[0]=0;
-        for(size_t x=0;x<w;x++){
-            uint32_t pixel=pixels[y*stride+x];
+        if(rgba){
+            memcpy(out+1,(const uint8_t*)pixels+y*stride,w*4u);
+        }else for(size_t x=0;x<w;x++){
+            uint32_t pixel=((const uint32_t*)pixels)[y*stride+x];
             out[1+x*3]=(uint8_t)(pixel>>16);out[2+x*3]=(uint8_t)(pixel>>8);out[3+x*3]=(uint8_t)pixel;
         }
     }
@@ -70,17 +75,33 @@ static int rp_png_write_argb_sink(rp_png_sink sink,void *user,const uint32_t *pi
     rp_png_be32(packed+pos,(b<<16)|a);
     static const uint8_t signature[]={137,80,78,71,13,10,26,10};
     uint8_t header[13];rp_png_be32(header,(uint32_t)width);rp_png_be32(header+4,(uint32_t)height);
-    header[8]=8;header[9]=2;header[10]=header[11]=header[12]=0;
+    header[8]=8;header[9]=(uint8_t)(rgba?6:2);header[10]=header[11]=header[12]=0;
     int ok=sink(user,signature,8)&&rp_png_chunk(sink,user,"IHDR",header,13)&&
         rp_png_chunk(sink,user,"IDAT",packed,(uint32_t)packed_size)&&rp_png_chunk(sink,user,"IEND",NULL,0);
     RP_PNG_FREE(packed);RP_PNG_FREE(raw);return ok?0:-1;
 }
+static inline int rp_png_write_argb_sink(rp_png_sink sink,void *user,const uint32_t *pixels,
+                                         int width,int height,int stride_pixels) {
+    if(stride_pixels<width)return -1;
+    return rp_png_write_pixels_sink(sink,user,pixels,width,height,(size_t)stride_pixels,0);
+}
+/* RGBA8 preserves all four bytes, including alpha. Stride is in bytes; input
+ * pixels are borrowed only for this call. RGB/ARGB output remains unchanged. */
+static inline int rp_png_write_rgba_sink(rp_png_sink sink,void *user,const uint8_t *pixels,
+                                         int width,int height,size_t stride_bytes) {
+    return rp_png_write_pixels_sink(sink,user,pixels,width,height,stride_bytes,1);
+}
 static int rp_png_file_sink(void *file,const void *data,size_t size) {
     return fwrite(data,1,size,(FILE*)file)==size;
 }
-static int rp_png_write_argb(const char *path,const uint32_t *pixels,int width,int height,int stride_pixels) {
+static inline int rp_png_write_argb(const char *path,const uint32_t *pixels,int width,int height,int stride_pixels) {
     if(!path)return -1;FILE *file=fopen(path,"wb");if(!file)return -1;
     int result=rp_png_write_argb_sink(rp_png_file_sink,file,pixels,width,height,stride_pixels);
+    if(fclose(file))result=-1;return result;
+}
+static inline int rp_png_write_rgba(const char *path,const uint8_t *pixels,int width,int height,size_t stride_bytes) {
+    if(!path)return -1;FILE *file=fopen(path,"wb");if(!file)return -1;
+    int result=rp_png_write_rgba_sink(rp_png_file_sink,file,pixels,width,height,stride_bytes);
     if(fclose(file))result=-1;return result;
 }
 #endif
