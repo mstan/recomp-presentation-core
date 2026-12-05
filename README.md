@@ -14,6 +14,12 @@ These retain the GBA adapter's existing geometry policies as explicit functions.
 `capture.h` provides SMS/Game Gear's nearest ARGB capture fit, including crop
 stride, opaque alpha and centered black bars.
 
+The dependency-free `png.h` encoder retains its deterministic legacy ARGB-to-RGB
+output. `rp_png_write_rgba` and `rp_png_write_rgba_sink` accept borrowed RGBA8
+pixels with a byte stride and preserve alpha in a color-type6 PNG. The host
+keeps geometry, cropping and capture timing; no presenter or frame pacer is
+required to use either encoder.
+
 The optional `sdl2.h`/`src/sdl2.c` backend borrows an existing SDL2 renderer and
 owns upload texture reuse, bounded allocation halving and a cached sharp target.
 Compile that C source into an existing SDL2 host and use the public include

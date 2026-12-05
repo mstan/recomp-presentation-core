@@ -24,6 +24,20 @@ int main(void){
     assert(a.bytes[16]==0&&a.bytes[19]==2&&a.bytes[23]==2);
     const unsigned char rgb[]={0,0x12,0x34,0x56,0xab,0xcd,0xef,0,0x10,0x20,0x30,0x40,0x50,0x60};
     assert(!memcmp(a.bytes+48,rgb,sizeof rgb));
+    const uint8_t rgba_padded[]={0x12,0x34,0x56,0,0xab,0xcd,0xef,0x7f,9,9,9,9,
+                                0x10,0x20,0x30,0x80,0x40,0x50,0x60,0xff,9,9,9,9};
+    const uint8_t rgba_tight[]={0x12,0x34,0x56,0,0xab,0xcd,0xef,0x7f,
+                               0x10,0x20,0x30,0x80,0x40,0x50,0x60,0xff};
+    const uint8_t rgba_rows[]={0,0x12,0x34,0x56,0,0xab,0xcd,0xef,0x7f,
+                              0,0x10,0x20,0x30,0x80,0x40,0x50,0x60,0xff};
+    Output r={{0},0,0},t={{0},0,0};
+    assert(!rp_png_write_rgba_sink(sink,&r,rgba_padded,2,2,12));
+    assert(!rp_png_write_rgba_sink(sink,&t,rgba_tight,2,2,8));
+    assert(r.used==86&&r.used==t.used&&!memcmp(r.bytes,t.bytes,r.used));
+    assert(r.bytes[25]==6&&!memcmp(r.bytes+48,rgba_rows,sizeof rgba_rows));
+    assert(rp_png_write_rgba_sink(sink,&t,rgba_tight,2,2,7)==-1);
+    assert(rp_png_write_rgba_sink(sink,&t,NULL,2,2,8)==-1);
+    t.fail=1;assert(rp_png_write_rgba_sink(sink,&t,rgba_tight,2,2,8)==-1);
     b.fail=1;assert(rp_png_write_argb_sink(sink,&b,tight,2,2,2)==-1);
     allocation_fails=1;assert(rp_png_write_argb_sink(sink,&b,tight,2,2,2)==-1);allocation_fails=0;
     assert(rp_png_write_argb_sink(sink,&b,NULL,2,2,2)==-1);
@@ -31,5 +45,6 @@ int main(void){
     assert(rp_png_write_argb_sink(sink,&b,tight,2,2,1)==-1);
     assert(rp_png_write_argb_sink(sink,&b,tight,INT_MAX,INT_MAX,INT_MAX)==-1);
     assert(rp_png_write_argb("missing-dir/capture.png",tight,2,2,2)==-1);
+    assert(rp_png_write_rgba("missing-dir/capture.png",rgba_tight,2,2,8)==-1);
     return 0;
 }
